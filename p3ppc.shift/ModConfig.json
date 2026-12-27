@@ -1,0 +1,36 @@
+{
+  "ModId": "p3ppc.shift",
+  "ModName": "Shift",
+  "ModAuthor": "Noradex",
+  "ModVersion": "1.0.0",
+  "ModDescription": "Pass your One More to another party member, like Shift in P3R.",
+  "ModDll": "p3ppc.shift.dll",
+  "ModIcon": "Preview.png",
+  "ModR2RManagedDll32": "x86/p3ppc.shift.dll",
+  "ModR2RManagedDll64": "x64/p3ppc.shift.dll",
+  "ModNativeDll32": "",
+  "ModNativeDll64": "",
+  "Tags": [],
+  "CanUnload": false,
+  "HasExports": false,
+  "IsLibrary": false,
+  "ReleaseMetadataFileName": "p3ppc.shift.ReleaseMetadata.json",
+  "PluginData": {
+    "GameBanana": {
+      "ItemType": "Mod",
+      "ItemId": 744640
+    }
+  },
+  "IsUniversalMod": false,
+  "ModDependencies": [
+    "reloaded.sharedlib.hooks",
+    "Reloaded.Memory.SigScan.ReloadedII"
+  ],
+  "OptionalDependencies": [],
+  "SupportedAppId": [
+    "p3p.exe"
+  ],
+  "ProjectUrl": "https://gamebanana.com/mods/744640",
+  "CreatorUrl": "",
+  "IsSeparator": false
+}
