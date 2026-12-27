@@ -19,12 +19,24 @@
     "GameBanana": {
       "ItemType": "Mod",
       "ItemId": 744640
+    },
+    "GameBananaDependencies": {
+      "IdToConfigMap": {
+        "p3ppc.InputLibrary": {
+          "Config": {
+            "ItemType": "Mod",
+            "ItemId": 744616
+          },
+          "ReleaseMetadataName": "p3ppc.InputLibrary.ReleaseMetadata.json"
+        }
+      }
     }
   },
   "IsUniversalMod": false,
   "ModDependencies": [
     "reloaded.sharedlib.hooks",
-    "Reloaded.Memory.SigScan.ReloadedII"
+    "Reloaded.Memory.SigScan.ReloadedII",
+    "p3ppc.InputLibrary"
   ],
   "OptionalDependencies": [],
   "SupportedAppId": [

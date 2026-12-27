@@ -1,17 +1,16 @@
+using p3ppc.InputLibrary.Interfaces;
 using p3ppc.shift.Configuration;
 using Reloaded.Hooks.Definitions;
-using System.Runtime.InteropServices;
+using Reloaded.Mod.Interfaces;
 using static p3ppc.shift.Native;
 using IReloadedHooks = Reloaded.Hooks.ReloadedII.Interfaces.IReloadedHooks;
 
 namespace p3ppc.shift;
 
-// On a One More command turn, F8 opens a party-only target picker. Confirming hands the
+// On a One More command turn, the Shift button opens a party-only target picker. Confirming hands the
 // One More to that member, like Shift in P3R. Their own turn stays where it was.
 internal unsafe partial class Shift
 {
-    private const int F8Key = 0x77;
-
     // Native task callbacks are static, so they reach the instance through this.
     private static Shift? _instance;
 
@@ -29,16 +28,31 @@ internal unsafe partial class Shift
     private nint _currentTask;
     private nint _currentAction;
     private nint _mainMenu;
-    private bool _f8WasDown;
+
+    private IInputHook? _input;
+    private int _keyboard;
+    private int _controller;
+    private long _menuSeenAt;
+    private long _shiftPressedAt;
 
     // Everyone who has Shifted in the current chain. They can't be Shifted to again.
     private readonly List<nint> _shiftChain = new();
     private nint _lastRecipient;
 
-    internal Shift(IReloadedHooks hooks, Config config)
+    internal Shift(IReloadedHooks hooks, IModLoader modLoader, Config config)
     {
         _instance = this;
         _config = config;
+
+        if (modLoader.GetController<IInputHook>()?.TryGetTarget(out var input) == true)
+        {
+            _input = input;
+            _input.OnInput += OnInput;
+        }
+        else
+        {
+            Utils.LogError("P3P Input Library isn't loaded, so Shift can't be used.");
+        }
 
         Utils.SigScan("48 89 5C 24 ?? 57 48 83 EC 20 48 89 CF 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 47 ??", "CheckOneMore", address =>
         {
@@ -138,7 +152,7 @@ internal unsafe partial class Shift
         if (_oneMoreActive)
         {
             _pendingOneMoreAction = 0;
-            Utils.LogDebug($"{GetActionName(action)} is on a One More. Press F8 to Shift.");
+            Utils.LogDebug($"{GetActionName(action)} is on a One More. Press {_config.ShiftButton} to Shift.");
         }
     }
 
@@ -149,16 +163,22 @@ internal unsafe partial class Shift
             return _battleMenuInputHook!.OriginalFunction(menu, flags);
         }
 
-        // Only the command menu takes the F8 press, or another menu polled in the same frame could use it up.
-        bool f8Pressed = menu == _mainMenu && _mainMenu != 0 && PollF8();
+        // Only the command menu takes the press, or another menu polled in the same frame could use it up.
+        bool shiftPressed = false;
+        if (menu == _mainMenu && _mainMenu != 0)
+        {
+            long now = Environment.TickCount64;
+            Volatile.Write(ref _menuSeenAt, now);
+            shiftPressed = now - Interlocked.Exchange(ref _shiftPressedAt, 0) < 100;
+        }
 
         if (_pickerOpen)
         {
             HideAnalysis();
-            return HandlePickerInput(menu, flags, f8Pressed);
+            return HandlePickerInput(menu, flags, shiftPressed);
         }
 
-        if (f8Pressed && CanOpenPicker())
+        if (shiftPressed && CanOpenPicker())
         {
             // Like P3R, a member with an ailment can't Shift their One More away.
             FindStateFunctions(_setActionStateAddress);
@@ -200,7 +220,7 @@ internal unsafe partial class Shift
         return _oneMoreActive || _pendingOneMoreAction == _currentAction || (ReadU16(_currentAction + ActionFlagsOffset) & OneMoreFlag) != 0;
     }
 
-    private ushort HandlePickerInput(nint menu, int flags, bool f8Pressed)
+    private ushort HandlePickerInput(nint menu, int flags, bool shiftPressed)
     {
         if (menu != _mainMenu)
         {
@@ -216,7 +236,7 @@ internal unsafe partial class Shift
             return MenuResultNone;
         }
 
-        if (f8Pressed)
+        if (shiftPressed)
         {
             CancelPicker(log: true, restoreCamera: true);
             return MenuResultNone;
@@ -257,12 +277,25 @@ internal unsafe partial class Shift
         return MenuResultNone;
     }
 
-    private bool PollF8()
+    // Input Library calls this while the game reads the pad, so a consumed button never reaches the game
+    private void OnInput(int input, bool risingEdge, bool keyboard)
     {
-        bool down = (GetAsyncKeyState(F8Key) & 0x8000) != 0;
-        bool pressed = down && !_f8WasDown;
-        _f8WasDown = down;
-        return pressed;
+        ref int last = ref keyboard ? ref _keyboard : ref _controller;
+        int pressed = input & ~last;
+        last = input;
+
+        int button = (int)_config.ShiftButton;
+        // The command menu runs every frame, so a gap means it isn't up
+        if (!_config.Enabled || (pressed & button) == 0 || _mainMenu == 0 || Environment.TickCount64 - Volatile.Read(ref _menuSeenAt) > 50)
+        {
+            return;
+        }
+
+        if (_pickerOpen || CanOpenPicker())
+        {
+            _input!.Consume(button);
+            Volatile.Write(ref _shiftPressedAt, Environment.TickCount64);
+        }
     }
 
     private static bool IsPartyUnit(nint unit)
@@ -309,7 +342,4 @@ internal unsafe partial class Shift
             _ => $"Member {member}",
         };
     }
-
-    [DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int key);
 }

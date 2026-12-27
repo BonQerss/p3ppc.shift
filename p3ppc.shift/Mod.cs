@@ -21,7 +21,7 @@ public class Mod : ModBase
         }
 
         Native.Initialise(context.Hooks);
-        _shift = new Shift(context.Hooks, context.Configuration);
+        _shift = new Shift(context.Hooks, context.ModLoader, context.Configuration);
     }
 
     public override void ConfigurationUpdated(Config configuration)

@@ -1,3 +1,4 @@
+using p3ppc.InputLibrary.Interfaces;
 using p3ppc.shift.Template.Configuration;
 using System.ComponentModel;
 
@@ -7,9 +8,15 @@ public class Config : Configurable<Config>
 {
     [Category("General")]
     [DisplayName("Enable Shift")]
-    [Description("On a One More, press F8 to pass it to another party member, like Shift in P3R.")]
+    [Description("On a One More, press the Shift button to pass it to another party member, like Shift in P3R.")]
     [DefaultValue(true)]
     public bool Enabled { get; set; } = true;
+
+    [Category("General")]
+    [DisplayName("Shift Button")]
+    [Description("Opens and closes the Shift picker on a One More. On keyboard it's whichever key the game binds to this button.")]
+    [DefaultValue(InputType.R2)]
+    public InputType ShiftButton { get; set; } = InputType.R2;
 
     [Category("Presentation")]
     [DisplayName("Shift Camera")]
